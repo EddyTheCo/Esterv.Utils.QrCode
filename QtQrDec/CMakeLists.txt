@@ -5,6 +5,8 @@ else()
 endif(EMSCRIPTEN)
 
 if(Qt6_FOUND AND TARGET QrDec)
+  qt_policy(SET QTP0004 NEW)
+
   FetchContent_Declare(
     EstervDesigns
     GIT_REPOSITORY https://github.com/EddyTheCo/Esterv.Designs.git

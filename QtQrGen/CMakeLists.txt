@@ -4,6 +4,8 @@ find_package(
   OPTIONAL_COMPONENTS Svg)
 
 if(Qt6_FOUND AND TARGET QrGen)
+  qt_policy(SET QTP0004 NEW)
+
   FetchContent_Declare(
     EstervDesigns
     GIT_REPOSITORY https://github.com/EddyTheCo/Esterv.Designs.git
