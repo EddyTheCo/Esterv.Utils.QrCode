@@ -3,7 +3,7 @@
 #include <string>
 namespace Esterv::Utils::QrGen {
 
-auto toSvgString(const QrCode &qr, std::string fill) -> std::string {
+auto toSvgString(const QrCode &qr, const std::string &fill) -> std::string {
 
   std::ostringstream stream_buffer;
   stream_buffer << "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";

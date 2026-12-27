@@ -45,11 +45,11 @@ namespace Esterv::Utils::QrGen {
 QrSegment::Mode::Mode(int mode, int cc0, int cc1, int cc2) : mode_bits_(mode), k_num_bits_char_count{cc0,cc1,cc2}{
 }
 
-const QrSegment::Mode QrSegment::Mode::NUMERIC(0x1, 10, 12, 14);
-const QrSegment::Mode QrSegment::Mode::ALPHANUMERIC(0x2, 9, 11, 13);
-const QrSegment::Mode QrSegment::Mode::BYTE(0x4, 8, 16, 16);
-const QrSegment::Mode QrSegment::Mode::KANJI(0x8, 8, 10, 12);
-const QrSegment::Mode QrSegment::Mode::ECI(0x7, 0, 0, 0);
+const QrSegment::Mode QrSegment::Mode::k_numeric(0x1, 10, 12, 14);
+const QrSegment::Mode QrSegment::Mode::k_alphanumeric(0x2, 9, 11, 13);
+const QrSegment::Mode QrSegment::Mode::k_byte(0x4, 8, 16, 16);
+const QrSegment::Mode QrSegment::Mode::k_kanji(0x8, 8, 10, 12);
+const QrSegment::Mode QrSegment::Mode::k_eci(0x7, 0, 0, 0);
 
 QrSegment QrSegment::makeBytes(const vector<uint8_t> &data) {
   if (data.size() > static_cast<unsigned int>(INT_MAX))
@@ -57,7 +57,7 @@ QrSegment QrSegment::makeBytes(const vector<uint8_t> &data) {
   BitBuffer bb;
   for (uint8_t b : data)
     bb.appendBits(b, 8);
-  return QrSegment(Mode::BYTE, static_cast<int>(data.size()), std::move(bb));
+  return QrSegment(Mode::k_byte, static_cast<int>(data.size()), std::move(bb));
 }
 
 QrSegment QrSegment::makeNumeric(const char *digits) {
@@ -79,7 +79,7 @@ QrSegment QrSegment::makeNumeric(const char *digits) {
   }
   if (accumCount > 0) // 1 or 2 digits remaining
     bb.appendBits(static_cast<uint32_t>(accumData), accumCount * 3 + 1);
-  return QrSegment(Mode::NUMERIC, charCount, std::move(bb));
+  return QrSegment(Mode::k_numeric, charCount, std::move(bb));
 }
 
 QrSegment QrSegment::makeAlphanumeric(const char *text) {
@@ -88,11 +88,11 @@ QrSegment QrSegment::makeAlphanumeric(const char *text) {
   int accumCount = 0;
   int charCount = 0;
   for (; *text != '\0'; text++, charCount++) {
-    const char *temp = std::strchr(ALPHANUMERIC_CHARSET, *text);
+    const char *temp = std::strchr(alphanumeric_charset, *text);
     if (temp == nullptr)
       throw std::domain_error(
           "String contains unencodable characters in alphanumeric mode");
-    accumData = accumData * 45 + static_cast<int>(temp - ALPHANUMERIC_CHARSET);
+    accumData = accumData * 45 + static_cast<int>(temp - alphanumeric_charset);
     accumCount++;
     if (accumCount == 2) {
       bb.appendBits(static_cast<uint32_t>(accumData), 11);
@@ -102,7 +102,7 @@ QrSegment QrSegment::makeAlphanumeric(const char *text) {
   }
   if (accumCount > 0) // 1 character remaining
     bb.appendBits(static_cast<uint32_t>(accumData), 6);
-  return QrSegment(Mode::ALPHANUMERIC, charCount, std::move(bb));
+  return QrSegment(Mode::k_alphanumeric, charCount, std::move(bb));
 }
 
 vector<QrSegment> QrSegment::makeSegments(const char *text) {
@@ -137,17 +137,17 @@ QrSegment QrSegment::makeEci(int64_t assignVal) {
     bb.appendBits(static_cast<uint32_t>(assignVal), 21);
   } else
     throw std::domain_error("ECI assignment value out of range");
-  return QrSegment(Mode::ECI, 0, std::move(bb));
+  return QrSegment(Mode::k_eci, 0, std::move(bb));
 }
 
 QrSegment::QrSegment(const Mode &md, int numCh, const std::vector<bool> &dt)
-    : mode(&md), numChars(numCh), data(dt) {
+    : mode_(&md), m_num_chars(numCh), m_data(dt) {
   if (numCh < 0)
     throw std::domain_error("Invalid value");
 }
 
 QrSegment::QrSegment(const Mode &md, int numCh, std::vector<bool> &&dt)
-    : mode(&md), numChars(numCh), data(std::move(dt)) {
+    : mode_(&md), m_num_chars(numCh), m_data(std::move(dt)) {
   if (numCh < 0)
     throw std::domain_error("Invalid value");
 }
@@ -155,15 +155,15 @@ QrSegment::QrSegment(const Mode &md, int numCh, std::vector<bool> &&dt)
 int QrSegment::getTotalBits(const vector<QrSegment> &segs, int version) {
   int result = 0;
   for (const QrSegment &seg : segs) {
-    int ccbits = seg.mode->numCharCountBits(version);
-    if (seg.numChars >= (1L << ccbits))
+    int ccbits = seg.mode_->numCharCountBits(version);
+    if (seg.m_num_chars >= (1L << ccbits))
       return -1; // The segment's length doesn't fit the field's bit width
     if (4 + ccbits > INT_MAX - result)
       return -1; // The sum will overflow an int type
     result += 4 + ccbits;
-    if (seg.data.size() > static_cast<unsigned int>(INT_MAX - result))
+    if (seg.m_data.size() > static_cast<unsigned int>(INT_MAX - result))
       return -1; // The sum will overflow an int type
-    result += static_cast<int>(seg.data.size());
+    result += static_cast<int>(seg.m_data.size());
   }
   return result;
 }
@@ -179,19 +179,19 @@ bool QrSegment::isNumeric(const char *text) {
 
 auto QrSegment::isAlphanumeric(const char *text) -> bool {
   for (; *text != '\0'; text++) {
-    if (std::strchr(ALPHANUMERIC_CHARSET, *text) == nullptr)
+    if (std::strchr(alphanumeric_charset, *text) == nullptr)
       return false;
   }
   return true;
 }
 
-const QrSegment::Mode &QrSegment::getMode() const { return *mode; }
+const QrSegment::Mode &QrSegment::getMode() const { return *mode_; }
 
-auto QrSegment::getNumChars() const -> int { return numChars; }
+auto QrSegment::getNumChars() const -> int { return m_num_chars; }
 
 
 
-const char *QrSegment::ALPHANUMERIC_CHARSET =
+const char *QrSegment::alphanumeric_charset =
     "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";
 
 /*---- Class QrCode ----*/
@@ -294,15 +294,15 @@ auto QrCode::encodeSegments(const vector<QrSegment> &segs, Ecc ecl,
 
 QrCode::QrCode(int ver, Ecc ecl, const vector<uint8_t> &dataCodewords, int msk)
     : // Initialize fields and check arguments
-      version(ver), errorCorrectionLevel(ecl) {
+      m_version(ver), m_errorCorrectionLevel(ecl) {
   if (ver < MIN_VERSION || ver > MAX_VERSION){
     throw std::domain_error("Version value out of range");
   }
   if (msk < -1 || msk > 7) {
     throw std::domain_error("Mask value out of range");
   }
-  size = ver * 4 + 17;
-  size_t sz = static_cast<size_t>(size);
+  m_size = ver * 4 + 17;
+  size_t sz = static_cast<size_t>(m_size);
   modules = vector<vector<bool>>(sz, vector<bool>(sz)); // Initially all light
   isFunction = vector<vector<bool>>(sz, vector<bool>(sz));
 
@@ -336,21 +336,21 @@ QrCode::QrCode(int ver, Ecc ecl, const vector<uint8_t> &dataCodewords, int msk)
 
 
 
-int QrCode::getSize() const { return size; }
+int QrCode::getSize() const { return m_size; }
 
 QrCode::Ecc QrCode::getErrorCorrectionLevel() const {
-  return errorCorrectionLevel;
+  return m_errorCorrectionLevel;
 }
 
 int QrCode::getMask() const { return mask; }
 
 bool QrCode::getModule(int x, int y) const {
-  return 0 <= x && x < size && 0 <= y && y < size && module(x, y);
+  return 0 <= x && x < m_size && 0 <= y && y < m_size && module(x, y);
 }
 
 void QrCode::drawFunctionPatterns() {
   // Draw horizontal and vertical timing patterns
-  for (int i = 0; i < size; i++) {
+  for (int i = 0; i < m_size; i++) {
     setFunctionModule(6, i, i % 2 == 0);
     setFunctionModule(i, 6, i % 2 == 0);
   }
@@ -358,8 +358,8 @@ void QrCode::drawFunctionPatterns() {
   // Draw 3 finder patterns (all corners except bottom right; overwrites some
   // timing modules)
   drawFinderPattern(3, 3);
-  drawFinderPattern(size - 4, 3);
-  drawFinderPattern(3, size - 4);
+  drawFinderPattern(m_size - 4, 3);
+  drawFinderPattern(3, m_size - 4);
 
   // Draw numerous alignment patterns
   const vector<int> alignPatPos = getAlignmentPatternPositions();
@@ -380,7 +380,7 @@ void QrCode::drawFunctionPatterns() {
 
 void QrCode::drawFormatBits(int msk) {
   // Calculate error correction code and pack bits
-  int data = getFormatBits(errorCorrectionLevel) << 3 |
+  int data = getFormatBits(m_errorCorrectionLevel) << 3 |
              msk; // errCorrLvl is uint2, msk is uint3
   int rem = data;
   for (int i = 0; i < 10; i++)
@@ -399,27 +399,27 @@ void QrCode::drawFormatBits(int msk) {
 
   // Draw second copy
   for (int i = 0; i < 8; i++)
-    setFunctionModule(size - 1 - i, 8, getBit(bits, i));
+    setFunctionModule(m_size - 1 - i, 8, getBit(bits, i));
   for (int i = 8; i < 15; i++)
-    setFunctionModule(8, size - 15 + i, getBit(bits, i));
-  setFunctionModule(8, size - 8, true); // Always dark
+    setFunctionModule(8, m_size - 15 + i, getBit(bits, i));
+  setFunctionModule(8, m_size - 8, true); // Always dark
 }
 
 void QrCode::drawVersion() {
-  if (version < 7)
+  if (m_version < 7)
     return;
 
   // Calculate error correction code and pack bits
-  int rem = version; // version is uint6, in the range [7, 40]
+  int rem = m_version; // version is uint6, in the range [7, 40]
   for (int i = 0; i < 12; i++)
     rem = (rem << 1) ^ ((rem >> 11) * 0x1F25);
-  long bits = static_cast<long>(version) << 12 | rem; // uint18
+  long bits = static_cast<long>(m_version) << 12 | rem; // uint18
   assert(bits >> 18 == 0);
 
   // Draw two copies
   for (int i = 0; i < 18; i++) {
     bool bit = getBit(bits, i);
-    int a = size - 11 + i % 3;
+    int a = m_size - 11 + i % 3;
     int b = i / 3;
     setFunctionModule(a, b, bit);
     setFunctionModule(b, a, bit);
@@ -432,7 +432,7 @@ void QrCode::drawFinderPattern(int x, int y) {
       int dist =
           std::max(std::abs(dx), std::abs(dy)); // Chebyshev/infinity norm
       int xx = x + dx, yy = y + dy;
-      if (0 <= xx && xx < size && 0 <= yy && yy < size)
+      if (0 <= xx && xx < m_size && 0 <= yy && yy < m_size)
         setFunctionModule(xx, yy, dist != 2 && dist != 4);
     }
   }
@@ -459,16 +459,16 @@ bool QrCode::module(int x, int y) const {
 
 vector<uint8_t> QrCode::addEccAndInterleave(const vector<uint8_t> &data) const {
   if (data.size() != static_cast<unsigned int>(
-                         getNumDataCodewords(version, errorCorrectionLevel)))
+                         getNumDataCodewords(m_version, m_errorCorrectionLevel)))
     throw std::invalid_argument("Invalid argument");
 
   // Calculate parameter numbers
   int numBlocks =
-      NUM_ERROR_CORRECTION_BLOCKS[static_cast<int>(errorCorrectionLevel)]
-                                 [version];
+      NUM_ERROR_CORRECTION_BLOCKS[static_cast<int>(m_errorCorrectionLevel)]
+                                 [m_version];
   int blockEccLen =
-      ECC_CODEWORDS_PER_BLOCK[static_cast<int>(errorCorrectionLevel)][version];
-  int rawCodewords = getNumRawDataModules(version) / 8;
+      ECC_CODEWORDS_PER_BLOCK[static_cast<int>(m_errorCorrectionLevel)][m_version];
+  int rawCodewords = getNumRawDataModules(m_version) / 8;
   int numShortBlocks = numBlocks - rawCodewords % numBlocks;
   int shortBlockLen = rawCodewords / numBlocks;
 
@@ -504,20 +504,20 @@ vector<uint8_t> QrCode::addEccAndInterleave(const vector<uint8_t> &data) const {
 
 void QrCode::drawCodewords(const vector<uint8_t> &data) {
   if (data.size() !=
-      static_cast<unsigned int>(getNumRawDataModules(version) / 8))
+      static_cast<unsigned int>(getNumRawDataModules(m_version) / 8))
     throw std::invalid_argument("Invalid argument");
 
   size_t i = 0; // Bit index into the data
   // Do the funny zigzag scan
-  for (int right = size - 1; right >= 1;
+  for (int right = m_size - 1; right >= 1;
        right -= 2) { // Index of right column in each column pair
     if (right == 6)
       right = 5;
-    for (int vert = 0; vert < size; vert++) { // Vertical counter
+    for (int vert = 0; vert < m_size; vert++) { // Vertical counter
       for (int j = 0; j < 2; j++) {
         size_t x = static_cast<size_t>(right - j); // Actual x coordinate
         bool upward = ((right + 1) & 2) == 0;
-        size_t y = static_cast<size_t>(upward ? size - 1 - vert
+        size_t y = static_cast<size_t>(upward ? m_size - 1 - vert
                                               : vert); // Actual y coordinate
         if (!isFunction.at(y).at(x) && i < data.size() * 8) {
           modules.at(y).at(x) =
@@ -536,7 +536,7 @@ void QrCode::drawCodewords(const vector<uint8_t> &data) {
 void QrCode::applyMask(int msk) {
   if (msk < 0 || msk > 7)
     throw std::domain_error("Mask value out of range");
-  size_t sz = static_cast<size_t>(size);
+  size_t sz = static_cast<size_t>(m_size);
   for (size_t y = 0; y < sz; y++) {
     for (size_t x = 0; x < sz; x++) {
       bool invert;
@@ -578,11 +578,11 @@ long QrCode::getPenaltyScore() const {
   long result = 0;
 
   // Adjacent modules in row having same color, and finder-like patterns
-  for (int y = 0; y < size; y++) {
+  for (int y = 0; y < m_size; y++) {
     bool runColor = false;
     int runX = 0;
     std::array<int, 7> runHistory = {};
-    for (int x = 0; x < size; x++) {
+    for (int x = 0; x < m_size; x++) {
       if (module(x, y) == runColor) {
         runX++;
         if (runX == 5)
@@ -601,11 +601,11 @@ long QrCode::getPenaltyScore() const {
         finderPenaltyTerminateAndCount(runColor, runX, runHistory) * PENALTY_N3;
   }
   // Adjacent modules in column having same color, and finder-like patterns
-  for (int x = 0; x < size; x++) {
+  for (int x = 0; x < m_size; x++) {
     bool runColor = false;
     int runY = 0;
     std::array<int, 7> runHistory = {};
-    for (int y = 0; y < size; y++) {
+    for (int y = 0; y < m_size; y++) {
       if (module(x, y) == runColor) {
         runY++;
         if (runY == 5)
@@ -625,8 +625,8 @@ long QrCode::getPenaltyScore() const {
   }
 
   // 2*2 blocks of modules having same color
-  for (int y = 0; y < size - 1; y++) {
-    for (int x = 0; x < size - 1; x++) {
+  for (int y = 0; y < m_size - 1; y++) {
+    for (int x = 0; x < m_size - 1; x++) {
       bool color = module(x, y);
       if (color == module(x + 1, y) && color == module(x, y + 1) &&
           color == module(x + 1, y + 1))
@@ -642,7 +642,7 @@ long QrCode::getPenaltyScore() const {
         dark++;
     }
   }
-  int total = size * size; // Note that size is odd, so dark/total != 1/2
+  int total = m_size * m_size; // Note that size is odd, so dark/total != 1/2
   // Compute the smallest integer k >= 0 such that (45-5k)% <= dark/total <=
   // (55+5k)%
   int k = static_cast<int>((std::abs(dark * 20L - total * 10L) + total - 1) /
@@ -657,15 +657,15 @@ long QrCode::getPenaltyScore() const {
 }
 
 vector<int> QrCode::getAlignmentPatternPositions() const {
-  if (version == 1)
+  if (m_version == 1)
     return vector<int>();
   else {
-    int numAlign = version / 7 + 2;
-    int step = (version == 32)
+    int numAlign = m_version / 7 + 2;
+    int step = (m_version == 32)
                    ? 26
-                   : (version * 4 + numAlign * 2 + 1) / (numAlign * 2 - 2) * 2;
+                   : (m_version * 4 + numAlign * 2 + 1) / (numAlign * 2 - 2) * 2;
     vector<int> result;
-    for (int i = 0, pos = size - 7; i < numAlign - 1; i++, pos -= step)
+    for (int i = 0, pos = m_size - 7; i < numAlign - 1; i++, pos -= step)
       result.insert(result.begin(), pos);
     result.insert(result.begin(), 6);
     return result;
@@ -746,7 +746,7 @@ uint8_t QrCode::reedSolomonMultiply(uint8_t x, uint8_t y) {
 int QrCode::finderPenaltyCountPatterns(
     const std::array<int, 7> &runHistory) const {
   int n = runHistory.at(1);
-  assert(n <= size * 3);
+  assert(n <= m_size * 3);
   bool core = n > 0 && runHistory.at(2) == n && runHistory.at(3) == n * 3 &&
               runHistory.at(4) == n && runHistory.at(5) == n;
   return (core && runHistory.at(0) >= n * 4 && runHistory.at(6) >= n ? 1 : 0) +
@@ -760,7 +760,7 @@ int QrCode::finderPenaltyTerminateAndCount(
     finderPenaltyAddHistory(currentRunLength, runHistory);
     currentRunLength = 0;
   }
-  currentRunLength += size; // Add light border to final run
+  currentRunLength += m_size; // Add light border to final run
   finderPenaltyAddHistory(currentRunLength, runHistory);
   return finderPenaltyCountPatterns(runHistory);
 }
@@ -768,7 +768,7 @@ int QrCode::finderPenaltyTerminateAndCount(
 void QrCode::finderPenaltyAddHistory(int currentRunLength,
                                      std::array<int, 7> &runHistory) const {
   if (runHistory.at(0) == 0)
-    currentRunLength += size; // Add light border to initial run
+    currentRunLength += m_size; // Add light border to initial run
   std::copy_backward(runHistory.cbegin(), runHistory.cend() - 1,
                      runHistory.end());
   runHistory.at(0) = currentRunLength;
