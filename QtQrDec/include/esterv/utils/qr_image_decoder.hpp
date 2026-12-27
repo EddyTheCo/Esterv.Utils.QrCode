@@ -40,8 +40,8 @@ namespace Esterv::Utils::QrDec {
 class DEC_EXPORT QRImageDecoder : public QObject {
   Q_OBJECT
   Q_PROPERTY(QString source READ get_source NOTIFY sourceChanged)
-  Q_PROPERTY(bool useTorch MEMBER m_useTorch NOTIFY useTorchChanged)
-  Q_PROPERTY(bool hasTorch MEMBER m_hasTorch NOTIFY hasTorchChanged)
+  Q_PROPERTY(bool useTorch MEMBER use_torch_ NOTIFY useTorchChanged)
+  Q_PROPERTY(bool hasTorch MEMBER has_torch_ NOTIFY hasTorchChanged)
   QML_ELEMENT
   QML_SINGLETON
 

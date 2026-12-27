@@ -101,8 +101,9 @@ void QRImageDecoder::getCamera() {
 
 #endif
 auto QRImageDecoder::instance() -> QRImageDecoder * {
-  static QRImageDecoder instance; 
-    return &instance;
+  // Allocated on the heap: the QML engine owns and deletes the singleton.
+  static auto *instance = new QRImageDecoder();
+  return instance;
 }
 QRImageDecoder::QRImageDecoder(QObject *parent)
     : QObject(parent)
