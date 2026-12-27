@@ -18,6 +18,7 @@
       "description": "Release build type using Ninja generator, add tests and docs",
       "inherits": "default-release",
       "cacheVariables": {
+        "OpenCV_RELEASE": "v5.1.0-test.1",
         "BUILD_DOCS": "ON",
         "BUILD_EXAMPLES": "ON",
         "QTDEPLOY": "ON",
