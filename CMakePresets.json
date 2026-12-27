@@ -21,7 +21,7 @@
         "BUILD_DOCS": "ON",
         "BUILD_EXAMPLES": "ON",
         "QTDEPLOY": "ON",
-	"CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
       }
     },
     {
