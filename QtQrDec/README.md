@@ -25,7 +25,7 @@ Style.backColor3= ...
 
 ``` 
 The detection and decoding is performed by [OpenCV](https://opencv.org/) libraries.
-In case OpenCV is not found on your system CMake will download pre compiled libraries from [my action releases](https://github.com/EddyTheCo/install-OpenCV-action).
+In case OpenCV 5 is not found on your system CMake will download pre compiled libraries from [my action releases](https://github.com/EddyTheCo/install-OpenCV-action).
 
 The library use [QtMultimedia](https://doc.qt.io/qt-6/qtmultimedia-index.html) if not compiling for wasm.
 If compiling for wasm the library creates a custom ImageProvider that communicates with the browser.

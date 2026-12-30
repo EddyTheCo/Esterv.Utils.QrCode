@@ -3,7 +3,7 @@ set(OpenCV_RELEASE
     "v5.1.0"
     CACHE STRING "install-OpenCV-action release to download, or latest")
 
-find_package(OpenCV COMPONENTS ${OpenCV_COMPONENTS})
+find_package(OpenCV 5 COMPONENTS ${OpenCV_COMPONENTS})
 
 if(NOT OpenCV_FOUND AND OpenCV_DOWNLOAD)
   if(OpenCV_RELEASE STREQUAL "latest")
@@ -45,11 +45,11 @@ if(NOT OpenCV_FOUND AND OpenCV_DOWNLOAD)
     message(STATUS "OpenCV is installed in ${opencv_SOURCE_DIR}")
     find_package(
       OpenCV
+      5
       COMPONENTS
       ${OpenCV_COMPONENTS}
       PATHS
       ${opencv_SOURCE_DIR}/lib/cmake/opencv5
-      ${opencv_SOURCE_DIR}/lib/cmake/opencv4
       ${opencv_SOURCE_DIR}/sdk/native/jni
       ${opencv_SOURCE_DIR}
       NO_DEFAULT_PATH)
