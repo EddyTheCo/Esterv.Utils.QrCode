@@ -1,27 +1,34 @@
-find_package(OpenCV COMPONENTS core objdetect imgproc flann features2d calib3d)
+set(OpenCV_COMPONENTS core imgproc objdetect)
+set(OpenCV_RELEASE
+    "v5.1.0"
+    CACHE STRING "install-OpenCV-action release to download, or latest")
+
+find_package(OpenCV 5 COMPONENTS ${OpenCV_COMPONENTS})
 
 if(NOT OpenCV_FOUND AND OpenCV_DOWNLOAD)
-  set(builturl
-      "https://github.com/EddyTheCo/install-OpenCV-action/releases/latest/download/OpenCV-ubuntu-latest-wasm_false-android_none.tar"
-  )
+  if(OpenCV_RELEASE STREQUAL "latest")
+    set(releaseurl
+        "https://github.com/EddyTheCo/install-OpenCV-action/releases/latest/download"
+    )
+  else()
+    set(releaseurl
+        "https://github.com/EddyTheCo/install-OpenCV-action/releases/download/${OpenCV_RELEASE}"
+    )
+  endif()
+  set(builturl "${releaseurl}/OpenCV-ubuntu-latest-wasm_false-android_none.tar")
   if(WIN32)
     set(builturl
-        "https://github.com/EddyTheCo/install-OpenCV-action/releases/latest/download/OpenCV-windows-latest-wasm_false-android_none.tar"
-    )
+        "${releaseurl}/OpenCV-windows-latest-wasm_false-android_none.tar")
   endif(WIN32)
   if(APPLE)
-    set(builturl
-        "https://github.com/EddyTheCo/install-OpenCV-action/releases/latest/download/OpenCV-macos-latest-wasm_false-android_none.tar"
-    )
+    set(builturl "${releaseurl}/OpenCV-macos-latest-wasm_false-android_none.tar")
   endif(APPLE)
   if(EMSCRIPTEN)
-    set(builturl
-        "https://github.com/EddyTheCo/install-OpenCV-action/releases/latest/download/OpenCV-ubuntu-latest-wasm_true-android_none.tar"
-    )
+    set(builturl "${releaseurl}/OpenCV-ubuntu-latest-wasm_true-android_none.tar")
   endif(EMSCRIPTEN)
   if(ANDROID)
     set(builturl
-        "https://github.com/EddyTheCo/install-OpenCV-action/releases/latest/download/OpenCV-ubuntu-latest-wasm_false-android_${ANDROID_ABI}.tar"
+        "${releaseurl}/OpenCV-ubuntu-latest-wasm_false-android_${ANDROID_ABI}.tar"
     )
   endif(ANDROID)
   FetchContent_Declare(
@@ -36,15 +43,16 @@ if(NOT OpenCV_FOUND AND OpenCV_DOWNLOAD)
     )
     FetchContent_Populate(OpenCV)
     message(STATUS "OpenCV is installed in ${opencv_SOURCE_DIR}")
-    set(OpenCV_DIR ${opencv_SOURCE_DIR}/lib/cmake/opencv4)
-    if(WIN32)
-      set(OpenCV_DIR ${opencv_SOURCE_DIR})
-    endif(WIN32)
-    if(ANDROID)
-      set(OpenCV_DIR ${opencv_SOURCE_DIR}/sdk/native/jni)
-    endif(ANDROID)
-    find_package(OpenCV COMPONENTS core objdetect imgproc flann features2d
-                                   calib3d)
+    find_package(
+      OpenCV
+      5
+      COMPONENTS
+      ${OpenCV_COMPONENTS}
+      PATHS
+      ${opencv_SOURCE_DIR}/lib/cmake/opencv5
+      ${opencv_SOURCE_DIR}/sdk/native/jni
+      ${opencv_SOURCE_DIR}
+      NO_DEFAULT_PATH)
   endif()
   if(OpenCV_FOUND
      AND NOT ANDROID
@@ -63,7 +71,7 @@ if(NOT OpenCV_FOUND AND OpenCV_DOWNLOAD)
 endif()
 
 if(OpenCV_FOUND)
-  add_library(QrDec src/qrcode_dec.cpp)
+  add_library(QrDec src/qrcode_dec.cpp include/esterv/utils/qrcode_dec.hpp)
 
   add_library(Esterv::QrDec ALIAS QrDec)
   set_target_properties(QrDec PROPERTIES VERSION ${VERSION} SOVERSION
